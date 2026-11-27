@@ -6,6 +6,16 @@
     "command": [".venv/Scripts/python.exe", "-m", "form_copy", "run", "--headless"]
   },
   {
+    "name": "giving-tuesday-report",
+    "at": "07:00",
+    "folder": "CAMHF-email-reports",
+    "command": [
+      ".venv/Scripts/python.exe", "-m", "email_report", "collect",
+      "--campaign", "gt",
+      "--save-in", "C:/Users/Riley_Barnes/OneDrive - CAMH/Automations/Campaign Reports"
+    ]
+  },
+  {
     "name": "form-copy-afternoon",
     "at": "16:00",
     "folder": "fundraise_up_form_copy_automation",
