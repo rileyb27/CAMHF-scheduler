@@ -16,6 +16,15 @@
     ]
   },
   {
+    "name": "fru-lo-sync",
+    "at": "07:00",
+    "folder": "CAMHF-fru-lo-sync",
+    "command": [
+      ".venv/Scripts/fru-lo-sync.exe", "sync",
+      "--group-id", "60644", "--action", "add", "--last-days", "60", "--apply", "--headed"
+    ]
+  },
+  {
     "name": "form-copy-afternoon",
     "at": "16:00",
     "folder": "fundraise_up_form_copy_automation",
