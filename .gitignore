@@ -1,2 +1,4 @@
 jobs.json
 __pycache__/
+scheduler.log
+scheduler.log.[1-3]

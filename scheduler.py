@@ -1,16 +1,23 @@
 """Run CAMHF commands on the workstation's local clock."""
 
+from __future__ import annotations
+
 import argparse
 import json
+import logging
 import re
 import subprocess
+import sys
 import time
 from dataclasses import dataclass
 from datetime import datetime, time as ClockTime
+from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_CONFIG = ROOT / "scheduler" / "jobs.json"
+LOG_PATH = Path(__file__).resolve().with_name("scheduler.log")
+LOGGER = logging.getLogger(__name__)
 WEEKDAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 
 
@@ -53,21 +60,40 @@ def load_jobs(path: Path) -> dict[str, Job]:
     return jobs
 
 
-def log(message: str) -> None:
-    print(f"[{datetime.now():%Y-%m-%d %H:%M:%S}] {message}", flush=True)
+def configure_logging() -> None:
+    formatter = logging.Formatter(
+        "%(asctime)s %(levelname)s %(message)s", datefmt="%Y-%m-%d %H:%M:%S %z"
+    )
+    handlers = (
+        logging.StreamHandler(sys.stdout),
+        RotatingFileHandler(LOG_PATH, maxBytes=1024 * 1024, backupCount=3, encoding="utf-8"),
+    )
+    for handler in handlers:
+        handler.setFormatter(formatter)
+        LOGGER.addHandler(handler)
+    LOGGER.setLevel(logging.INFO)
 
 
-def run_job(job: Job) -> int:
-    executable, *arguments = job.command
-    if "/" in executable or "\\" in executable:
-        executable = str((job.folder / executable).resolve())
-    log(f"Starting {job.name}")
+def run_job(job: Job, *, scheduled: datetime | None = None) -> int:
+    trigger = f"scheduled for {scheduled:%Y-%m-%d %H:%M}" if scheduled is not None else "manual"
+    started = time.monotonic()
+    LOGGER.info("Started %s (%s)", job.name, trigger)
     try:
+        executable, *arguments = job.command
+        if "/" in executable or "\\" in executable:
+            executable = str((job.folder / executable).resolve())
         result = subprocess.run([executable, *arguments], cwd=job.folder, check=False)
-    except (OSError, ValueError) as error:
-        log(f"{job.name} could not start: {error}")
+    except (OSError, RuntimeError, ValueError) as error:
+        LOGGER.error("Failed %s (%s): could not start: %s", job.name, trigger, error)
         return 1
-    log(f"{job.name} exited with code {result.returncode}")
+    except KeyboardInterrupt:
+        LOGGER.warning("Interrupted %s (%s)", job.name, trigger)
+        raise
+    elapsed = time.monotonic() - started
+    if result.returncode == 0:
+        LOGGER.info("Succeeded %s (%s) in %.1fs", job.name, trigger, elapsed)
+    else:
+        LOGGER.error("Failed %s (%s) in %.1fs: exit code %d", job.name, trigger, elapsed, result.returncode)
     return result.returncode
 
 
@@ -75,7 +101,7 @@ def watch(jobs: dict[str, Job]) -> None:
     ordered = sorted(jobs.values(), key=lambda job: job.at)
     started = datetime.now().replace(second=0, microsecond=0)
     last_runs = {}
-    log(f"Watching {len(jobs)} job(s) in local time. Press Ctrl+C to stop.")
+    LOGGER.info("Watching %d job(s) in local time. Press Ctrl+C to stop.", len(jobs))
     while True:
         now = datetime.now()
         today = now.date()
@@ -87,7 +113,7 @@ def watch(jobs: dict[str, Job]) -> None:
                 and last_runs.get(job.name) != today
             ):
                 last_runs[job.name] = today
-                run_job(job)
+                run_job(job, scheduled=scheduled)
                 break
         else:
             time.sleep(5)
@@ -110,19 +136,24 @@ def main() -> int:
     except (OSError, ValueError) as error:
         parser.error(str(error))
 
+    if args.action == "list":
+        for job in jobs.values():
+            days = "daily" if set(job.days) == set(WEEKDAYS) else ", ".join(job.days)
+            print(f"{job.name}: {job.at:%H:%M} ({days})")
+        return 0
+    if args.action == "run" and args.job not in jobs:
+        parser.error(f"Unknown job {args.job!r}. Use 'list' to see the job names.")
     try:
-        if args.action == "list":
-            for job in jobs.values():
-                days = "daily" if set(job.days) == set(WEEKDAYS) else ", ".join(job.days)
-                print(f"{job.name}: {job.at:%H:%M} ({days})")
-            return 0
+        configure_logging()
+    except OSError as error:
+        parser.exit(1, f"Could not open scheduler log {LOG_PATH}: {error}\n")
+
+    try:
         if args.action == "run":
-            if args.job not in jobs:
-                parser.error(f"Unknown job {args.job!r}. Use 'list' to see the job names.")
             return run_job(jobs[args.job])
         watch(jobs)
     except KeyboardInterrupt:
-        log("Stopped.")
+        LOGGER.info("Stopped.")
         return 130
     return 0
 

@@ -37,4 +37,8 @@ Each entry in `jobs.json` uses these fields:
 
 Use forward slashes in paths inside JSON. For Python jobs, `.venv/Scripts/python.exe` uses the project's virtual environment directly. The working directory lets the project find any files it normally loads there, such as `.env`. Use one-shot commands, such as `collect`, that exit after doing their work. Restart the scheduler after editing the configuration.
 
-Jobs run one at a time. If a job becomes due while another is running or while Windows is asleep, the scheduler can run it later that same day if the scheduler was already open. It skips earlier times when started and skips dates that have passed. The window shows each job's output and exit code. A failed job is attempted again at its next scheduled time.
+Jobs run one at a time. If a job becomes due while another is running or while Windows is asleep, the scheduler can run it later that same day if the scheduler was already open. It skips earlier times when started and skips dates that have passed. A failed job is attempted again at its next scheduled time.
+
+The scheduler writes local timestamps, job names, manual or scheduled triggers, scheduled times, and outcomes to `scheduler.log` in this folder. Failures include the exit code or the reason the command could not start. The log rotates at 1 MiB and keeps three previous files. Job output appears in the console.
+
+To follow the current log from another PowerShell window in this folder, run `Get-Content .\scheduler.log -Tail 30 -Wait`.
