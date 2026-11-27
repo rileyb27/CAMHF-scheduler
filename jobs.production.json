@@ -1,0 +1,14 @@
+[
+  {
+    "name": "form-copy-morning",
+    "at": "07:00",
+    "folder": "fundraise_up_form_copy_automation",
+    "command": [".venv/Scripts/python.exe", "-m", "form_copy", "run", "--headless"]
+  },
+  {
+    "name": "form-copy-afternoon",
+    "at": "16:00",
+    "folder": "fundraise_up_form_copy_automation",
+    "command": [".venv/Scripts/python.exe", "-m", "form_copy", "run", "--headless"]
+  }
+]
