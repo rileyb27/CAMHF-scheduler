@@ -1,0 +1,8 @@
+[
+  {
+    "name": "hope-notes",
+    "at": "08:00",
+    "folder": "CAMHF-hope-notes-report",
+    "command": [".venv/Scripts/python.exe", "-m", "hope_report", "collect"]
+  }
+]
